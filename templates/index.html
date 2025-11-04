@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory Allocation Predictor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 800px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 16px;
+        }
+
+        .upload-section {
+            background: #f8f9fa;
+            border: 2px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+        }
+
+        .upload-section:hover {
+            border-color: #764ba2;
+            background: #f0f1ff;
+        }
+
+        .upload-section.dragover {
+            border-color: #4CAF50;
+            background: #e8f5e9;
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+        }
+
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .file-input-label {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 40px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: inline-block;
+        }
+
+        .file-input-label:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .file-info {
+            margin-top: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .file-info.show {
+            display: block;
+        }
+
+        .file-name {
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .file-size {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .predict-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 50px;
+            border-radius: 50px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        .predict-button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .predict-button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 30px;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .result-section {
+            display: none;
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 30px;
+            margin-top: 20px;
+        }
+
+        .result-section.show {
+            display: block;
+        }
+
+        .success-icon {
+            color: #4CAF50;
+            font-size: 48px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .result-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .download-button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.3s ease;
+        }
+
+        .download-button:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(76, 175, 80, 0.4);
+        }
+
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .info-section {
+            background: #e3f2fd;
+            border-left: 4px solid #2196F3;
+            padding: 15px 20px;
+            border-radius: 5px;
+            margin-top: 30px;
+        }
+
+        .info-section h3 {
+            color: #1976D2;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .info-section ul {
+            color: #555;
+            padding-left: 20px;
+            font-size: 14px;
+            line-height: 1.8;
+        }
+
+        .new-prediction-button {
+            background: transparent;
+            color: #667eea;
+            border: 2px solid #667eea;
+            padding: 12px 30px;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 15px;
+            transition: all 0.3s ease;
+        }
+
+        .new-prediction-button:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .upload-section {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 Inventory Allocation Predictor</h1>
+            <p>Upload your CSV file to get AI-powered inventory recommendations</p>
+        </div>
+
+        <div class="upload-section" id="uploadSection">
+            <div class="upload-icon">📁</div>
+            <h3 style="color: #333; margin-bottom: 15px;">Drop your CSV file here or click to browse</h3>
+            <div class="file-input-wrapper">
+                <input type="file" id="fileInput" accept=".csv" />
+                <label for="fileInput" class="file-input-label">Choose File</label>
+            </div>
+            <div class="file-info" id="fileInfo">
+                <div class="file-name" id="fileName"></div>
+                <div class="file-size" id="fileSize"></div>
+            </div>
+        </div>
+
+        <button class="predict-button" id="predictButton" disabled>
+            Get Predictions
+        </button>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="color: #666; font-size: 16px;">Analyzing your data and generating predictions...</p>
+        </div>
+
+        <div class="error-message" id="errorMessage"></div>
+
+        <div class="result-section" id="resultSection">
+            <div class="success-icon">✅</div>
+            <h2 style="text-align: center; color: #333; margin-bottom: 25px;">Predictions Complete!</h2>
+            
+            <div class="result-stats" id="resultStats">
+                <!-- Stats will be inserted here dynamically -->
+            </div>
+
+            <button class="download-button" id="downloadButton">
+                ⬇️ Download Predictions CSV
+            </button>
+
+            <button class="new-prediction-button" id="newPredictionButton">
+                🔄 Analyze Another File
+            </button>
+        </div>
+
+        <div class="info-section">
+            <h3>ℹ️ Required CSV Format</h3>
+            <ul>
+                <li>Must include <strong>SKU_ID</strong> column</li>
+                <li>Include all feature columns from training (e.g., Avg_Weekly_Demand, Weekly_CV, etc.)</li>
+                <li>Maximum file size: 10 MB</li>
+                <li>Supported format: CSV (.csv)</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        let predictionData = null;
+
+        const fileInput = document.getElementById('fileInput');
+        const uploadSection = document.getElementById('uploadSection');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const predictButton = document.getElementById('predictButton');
+        const loading = document.getElementById('loading');
+        const errorMessage = document.getElementById('errorMessage');
+        const resultSection = document.getElementById('resultSection');
+        const resultStats = document.getElementById('resultStats');
+        const downloadButton = document.getElementById('downloadButton');
+        const newPredictionButton = document.getElementById('newPredictionButton');
+
+        // File input change handler
+        fileInput.addEventListener('change', handleFileSelect);
+
+        // Drag and drop handlers
+        uploadSection.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadSection.classList.add('dragover');
+        });
+
+        uploadSection.addEventListener('dragleave', () => {
+            uploadSection.classList.remove('dragover');
+        });
+
+        uploadSection.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        // Predict button handler
+        predictButton.addEventListener('click', makePrediction);
+
+        // Download button handler
+        downloadButton.addEventListener('click', downloadPredictions);
+
+        // New prediction button handler
+        newPredictionButton.addEventListener('click', resetForm);
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+
+        function handleFile(file) {
+            // Validate file type
+            if (!file.name.endsWith('.csv')) {
+                showError('Please upload a CSV file');
+                return;
+            }
+
+            // Validate file size (10 MB limit)
+            if (file.size > 10 * 1024 * 1024) {
+                showError('File size must be less than 10 MB');
+                return;
+            }
+
+            selectedFile = file;
+
+            // Display file info
+            fileName.textContent = file.name;
+            fileSize.textContent = formatFileSize(file.size);
+            fileInfo.classList.add('show');
+
+            // Enable predict button
+            predictButton.disabled = false;
+
+            // Hide any previous errors
+            errorMessage.classList.remove('show');
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        async function makePrediction() {
+            if (!selectedFile) return;
+
+            // Show loading
+            loading.classList.add('show');
+            predictButton.disabled = true;
+            errorMessage.classList.remove('show');
+            resultSection.classList.remove('show');
+
+            try {
+                // Create form data
+                const formData = new FormData();
+                formData.append('file', selectedFile);
+
+                // Make API request
+                const response = await fetch('/batch_predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Server error: ${response.status}`);
+                }
+
+                // Get the CSV response
+                const csvText = await response.text();
+                predictionData = csvText;
+
+                // Parse CSV to get statistics
+                const stats = parseCSVStats(csvText);
+
+                // Display results
+                displayResults(stats);
+
+            } catch (error) {
+                console.error('Prediction error:', error);
+                showError('Failed to generate predictions. Please check your file format and try again.');
+            } finally {
+                loading.classList.remove('show');
+            }
+        }
+
+        function parseCSVStats(csvText) {
+            const lines = csvText.trim().split('\n');
+            const headers = lines[0].split(',');
+            
+            const totalSKUs = lines.length - 1; // Exclude header
+            
+            // Count predictions by class
+            const predictedClassIdx = headers.indexOf('Predicted_Class');
+            const classCounts = { A_Car_Stock: 0, B_Depot: 0, C_DC_Only: 0 };
+            
+            for (let i = 1; i < lines.length; i++) {
+                const cols = lines[i].split(',');
+                const predictedClass = cols[predictedClassIdx];
+                if (classCounts.hasOwnProperty(predictedClass)) {
+                    classCounts[predictedClass]++;
+                }
+            }
+
+            return {
+                totalSKUs,
+                carStock: classCounts.A_Car_Stock || 0,
+                depot: classCounts.B_Depot || 0,
+                dcOnly: classCounts.C_DC_Only || 0
+            };
+        }
+
+        function displayResults(stats) {
+            // Create stats cards
+            resultStats.innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-value">${stats.totalSKUs}</div>
+                    <div class="stat-label">Total SKUs</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" style="color: #4CAF50;">${stats.carStock}</div>
+                    <div class="stat-label">Car Stock</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" style="color: #FF9800;">${stats.depot}</div>
+                    <div class="stat-label">Depot</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" style="color: #2196F3;">${stats.dcOnly}</div>
+                    <div class="stat-label">DC Only</div>
+                </div>
+            `;
+
+            // Show result section
+            resultSection.classList.add('show');
+        }
+
+        function downloadPredictions() {
+            if (!predictionData) return;
+
+            // Create blob and download
+            const blob = new Blob([predictionData], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `inventory_predictions_${new Date().getTime()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+        }
+
+        function resetForm() {
+            selectedFile = null;
+            predictionData = null;
+            fileInput.value = '';
+            fileInfo.classList.remove('show');
+            resultSection.classList.remove('show');
+            errorMessage.classList.remove('show');
+            predictButton.disabled = true;
+        }
+
+        function showError(message) {
+            errorMessage.textContent = '⚠️ ' + message;
+            errorMessage.classList.add('show');
+        }
+    </script>
+</body>
+</html>
